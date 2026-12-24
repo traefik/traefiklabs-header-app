@@ -1,32 +1,56 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Nav as FaencyNav, NavContainer as FaencyNavContainer, theme, Flex, Box } from '@containous/faency'
 import styled, { createGlobalStyle } from 'styled-components'
 import Logo from 'components/Logo'
 import Link from 'components/Link'
 import SkipLink from 'components/Link/Skip'
 import MainNav from 'components/nav/MainNav'
 import DrawerNav from 'components/nav/DrawerNav'
+import { ReactComponent as CloseIcon } from 'images/menu/icon-close.svg'
+import { ReactComponent as MenuIcon } from 'images/menu/icon-menu.svg'
+import { ReactComponent as SearchIcon } from 'images/menu/icon-search.svg'
+import { colors, DESKTOP_QUERY, media } from './theme'
 
-const Nav = styled(FaencyNav)`
+const MOBILE_MENU_ID = 'mobile-menu'
+
+const Wrapper = styled.header`
   position: fixed;
-  width: 100%;
   z-index: 99;
   top: 0;
   left: 0;
+  width: 100%;
   font-family: Rubik, sans-serif;
-  background-color: transparent;
 `
 
-const NavContainer = styled(FaencyNavContainer)<{ scrolled?: boolean }>`
+// The dropdown menus are positioned against this bar. It sits above the mobile
+// menu, so its shadow shows on top of it.
+const Bar = styled.div<{ $isCompact: boolean }>`
+  position: relative;
+  z-index: 1;
+  height: ${({ $isCompact }) => ($isCompact ? '52px' : '64px')};
+  background: #fff;
+  box-shadow: 0 1px 6px 0 rgba(0, 0, 0, 0.09);
+  transition: height 0.1s;
+`
+
+const Container = styled.div`
   display: flex;
-  flex-grow: 1;
   align-items: center;
-  margin: 0;
-  justify-content: center;
+  justify-content: space-between;
   width: 100%;
-  background-color: ${theme.colors.menuBg};
-  box-shadow: 0 0 7px 0 #00000021;
-  height: ${({ scrolled }) => (scrolled ? '52px' : '64px')};
+  max-width: 1274px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 20px;
+
+  ${media.tablet} {
+    padding: 0 24px;
+  }
+`
+
+const Group = styled.div`
+  display: flex;
+  align-items: center;
+  height: 100%;
 `
 
 const SearchButton = styled.a`
@@ -35,42 +59,51 @@ const SearchButton = styled.a`
   justify-content: center;
   width: 36px;
   height: 36px;
-  padding: 8px;
-  margin-right: 10px;
+  margin-right: 4px;
+  padding: 6px;
   border-radius: 9999px;
-  color: ${theme.colors.dark};
-  text-decoration: none;
-  transition: background-color 0.2s;
+  color: #12162a;
 
   &:hover {
-    background-color: #f4f5f6;
+    color: #03192d;
+    background: #f8faff;
   }
 
-  @media (max-width: 700px) {
-    display: none;
+  ${media.tablet} {
+    margin-right: 10px;
   }
 `
 
 const DemoButton = styled.a`
-  background-color: #03192d;
-  color: #fff;
+  display: none;
+  padding: 0 16px;
+  border-radius: 12px;
   font-size: 14px;
-  font-weight: 500;
-  line-height: 14px;
-  text-align: center;
-  text-decoration: none;
+  line-height: 32px;
   white-space: nowrap;
-  border: 2px solid #03192d;
-  border-radius: 8px;
-  padding: 8px 16px;
-  transition: all 0.2s;
+  color: ${colors.buttonText};
+  background: ${colors.button};
 
-  &:hover {
-    background-color: #1c3245;
-    border-color: #1c3245;
+  ${media.tablet} {
+    display: block;
+  }
+`
+
+// The -6px lines the 24px icon up with the edge of the page
+const MenuButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -6px;
+  color: ${colors.text};
+
+  ${media.tablet} {
+    margin-left: 16px;
   }
 
-  @media (max-width: 700px) {
+  ${media.desktop} {
     display: none;
   }
 `
@@ -83,14 +116,6 @@ const GlobalStyle = createGlobalStyle`
     overflow-x: hidden;
     overflow-y: auto !important;
     padding: 0 !important;
-  }
-`
-
-const Hamburger = styled.div`
-  display: block;
-
-  @media (min-width: 1150px) {
-    display: none;
   }
 `
 
@@ -119,65 +144,64 @@ const Header = ({ product }: { product?: string }) => {
       window.removeEventListener('scroll', adjustHeaderHeight)
     }
   }, [])
+
+  // While the mobile menu is open, stop the page behind it from scrolling, and
+  // close the menu on Escape or when the desktop menu takes over
+  useEffect(() => {
+    if (!isDrawerOpen) return
+
+    const desktop = window.matchMedia(DESKTOP_QUERY)
+    const closeDrawer = () => setIsDrawerOpen(false)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeDrawer()
+    }
+    const pageStyle = document.documentElement.style
+    const previousOverflowY = pageStyle.overflowY
+
+    pageStyle.overflowY = 'hidden'
+    desktop.addEventListener('change', closeDrawer)
+    window.addEventListener('keydown', onKeyDown)
+
+    return () => {
+      pageStyle.overflowY = previousOverflowY
+      desktop.removeEventListener('change', closeDrawer)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isDrawerOpen])
+
   return (
     <>
       <GlobalStyle />
       <SkipLink />
-      <Nav>
-        <NavContainer scrolled={isHeaderScrolled}>
-          <Flex
-            sx={{
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%',
-              maxWidth: '1274px',
-              padding: ['0 20px', '0 25px'],
-            }}
-          >
-            <Box>
+      <Wrapper>
+        {/* The bar keeps its full height above the open mobile menu */}
+        <Bar $isCompact={isHeaderScrolled && !isDrawerOpen}>
+          <Container>
+            <Group>
               <Link href="https://traefik.io" aria-label="Traefik Labs">
                 <Logo traefikLabs />
               </Link>
-            </Box>
-            <MainNav />
-            <Flex sx={{ alignItems: 'center', height: '100%' }}>
-              <Flex sx={{ alignItems: 'center' }}>
-                <SearchButton href="https://traefik.io/search" title="Search" aria-label="Search">
-                  <svg
-                    height="22"
-                    width="22"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    stroke="currentColor"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                  >
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" x2="16.65" y1="21" y2="16.65"></line>
-                  </svg>
-                </SearchButton>
-                <DemoButton href={demoLink}>Request Demo</DemoButton>
-              </Flex>
-              <Hamburger className="drawer">
-                <Box
-                  className={'drawer-handle ' + (isDrawerOpen ? 'open' : '')}
-                  onClick={() => setIsDrawerOpen(!isDrawerOpen)}
-                  m={['0 3px -13px 10px', '0 3px -13px 24px']}
-                >
-                  <span className="first"></span>
-                  <span className="second"></span>
-                </Box>
-              </Hamburger>
-            </Flex>
-          </Flex>
-        </NavContainer>
-        <DrawerNav isDrawerOpen={isDrawerOpen} />
-      </Nav>
+              <MainNav />
+            </Group>
+            <Group>
+              <SearchButton href="https://traefik.io/search" title="Search" aria-label="Search">
+                <SearchIcon aria-hidden="true" />
+              </SearchButton>
+              <DemoButton href={demoLink}>Request Demo</DemoButton>
+              <MenuButton
+                type="button"
+                aria-label={isDrawerOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={isDrawerOpen}
+                aria-controls={MOBILE_MENU_ID}
+                onClick={() => setIsDrawerOpen(!isDrawerOpen)}
+              >
+                {isDrawerOpen ? <CloseIcon aria-hidden="true" /> : <MenuIcon aria-hidden="true" />}
+              </MenuButton>
+            </Group>
+          </Container>
+        </Bar>
+        <DrawerNav id={MOBILE_MENU_ID} isOpen={isDrawerOpen} demoLink={demoLink} />
+      </Wrapper>
     </>
   )
 }

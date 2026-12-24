@@ -1,200 +1,231 @@
-import Link from 'components/Link'
-import React from 'react'
+import React, { useId, useState } from 'react'
 import styled from 'styled-components'
-import Chevron from './ChevronDown'
+import ChevronDown from './ChevronDown'
+import * as MenuColumn from './MenuColumn'
+import { IconTile, MenuBadge, MenuLinks } from './MenuLink'
+import SuccessStoryCard from './SuccessStoryCard'
+import {
+  allComparisonsLink,
+  chooseTraefikGroup,
+  compareGroup,
+  IconLink,
+  partnerGroup,
+  platformProducts,
+  resourceGroups,
+  solutionGroups,
+  topLinks,
+} from './menuData'
+import { colors, media } from './theme'
 
-function toggleMenu(e: React.MouseEvent<HTMLDivElement, MouseEvent>) {
-  e.currentTarget.classList.toggle('open')
-}
+// Fills the screen under the top bar. The links scroll and the footer with the
+// Request Demo button stays at the bottom.
+const Drawer = styled.div<{ $isOpen: boolean }>`
+  position: fixed;
+  top: 64px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  visibility: ${({ $isOpen }) => ($isOpen ? 'visible' : 'hidden')};
+  opacity: ${({ $isOpen }) => ($isOpen ? 1 : 0)};
+  transform: ${({ $isOpen }) => ($isOpen ? 'none' : 'translateY(-8px)')};
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
 
-interface Props {
-  isDrawerOpen: boolean
-}
+  ${media.desktop} {
+    display: none;
+  }
 
-const SubLink = styled(Link)`
-  font-weight: 400;
-
-  &:hover {
-    text-decoration: none;
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 `
 
-const Badge = styled.p`
-  padding: 1px 5px;
-  font-weight: 600;
-  font-size: 12px;
-  line-height: 16px;
-  background-color: #d5ea48;
-  border-radius: 9999px;
-  display: inline;
-  margin-left: 8px;
+const Nav = styled.nav`
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 20px 24px;
+
+  ${media.tablet} {
+    padding-right: 24px;
+    padding-left: 24px;
+  }
 `
 
-type DrawerLink = {
-  title: string
-  href: string
-  badge?: string
+const SectionItem = styled.li`
+  border-bottom: 1px solid ${colors.divider};
+`
+
+const MenuItem = styled.button<{ href?: string }>`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 55px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: left;
+  color: ${colors.text};
+
+  svg {
+    width: 20px;
+    height: 20px;
+    stroke-width: 1.8;
+    transition: transform 0.2s ease;
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+`
+
+const Submenu = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 8px 0 24px;
+
+  &[hidden] {
+    display: none;
+  }
+`
+
+const IconAnchor = styled.a`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: ${colors.text};
+
+  /* 12px between the icon and the title */
+  ${IconTile} {
+    margin-right: 4px;
+  }
+`
+
+const Footer = styled.div`
+  flex-shrink: 0;
+  padding: 16px 20px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid ${colors.divider};
+  background: #fff;
+
+  /* The top bar already has a Request Demo button from this width up */
+  ${media.tablet} {
+    display: none;
+  }
+`
+
+const DemoLink = styled.a`
+  display: block;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 32px;
+  text-align: center;
+  color: ${colors.buttonText};
+  background: ${colors.button};
+`
+
+// A menu item that opens and closes its links on tap
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => {
+  const [isOpen, setIsOpen] = useState(false)
+  const id = useId()
+
+  return (
+    <SectionItem>
+      <MenuItem type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setIsOpen(!isOpen)}>
+        {title}
+        <ChevronDown />
+      </MenuItem>
+      <Submenu id={id} hidden={!isOpen}>
+        {children}
+      </Submenu>
+    </SectionItem>
+  )
 }
 
-type DrawerSectionProps = {
-  title: string
-  links: DrawerLink[]
-  highlight?: boolean
-}
-
-const DrawerSection = ({ title, links, highlight }: DrawerSectionProps) => (
-  <div className="menu-item-wrapper menu-item-wrapper--expandable" onClick={(e) => toggleMenu(e)}>
-    <div className="menu-item menu-item--with-icon">
-      <div className="menu-item__title">
-        <span className="title">{title}</span>
-        {highlight && (
-          <div className="icon-wrapper">
-            <svg width="10" height="10" viewBox="0 0 10 10">
-              <g transform="translate(-502 -16)" stroke="#AABB39" fill="none" fillRule="evenodd">
-                <circle strokeOpacity=".5" strokeWidth="2" fill="#D5EA48" cx="507" cy="21" r="4"></circle>
-                <circle cx="507" cy="21" r="3.5"></circle>
-              </g>
-            </svg>
-          </div>
-        )}
-      </div>
-      <span className="icon">
-        <Chevron />
-      </span>
-    </div>
-    <div className="sub-menu">
+const IconLinks = ({ title, links }: { title?: string; links: IconLink[] }) => (
+  <div>
+    {title && <MenuColumn.Title>{title}</MenuColumn.Title>}
+    <MenuLinks>
       {links.map((link) => (
-        <SubLink key={link.href + link.title} href={link.href}>
-          {link.title}
-          {link.badge && <Badge>{link.badge}</Badge>}
-        </SubLink>
+        <li key={link.url}>
+          <IconAnchor href={link.url}>
+            <IconTile>{link.icon}</IconTile>
+            <span>{link.title}</span>
+            {link.badge && <MenuBadge>{link.badge}</MenuBadge>}
+          </IconAnchor>
+        </li>
       ))}
-    </div>
+    </MenuLinks>
   </div>
 )
 
-const DrawerNav = ({ isDrawerOpen }: Props) => {
-  return (
-    <div className={'drawer-menu pull-left ' + (isDrawerOpen ? 'open' : '')}>
-      <div className="navigation">
-        <DrawerSection
-          title="Platform"
-          links={[
-            { title: 'Traefik Proxy', href: 'https://traefik.io/traefik/' },
-            { title: 'Traefik Hub API Gateway', href: 'https://traefik.io/traefik-hub-api-gateway/' },
-            { title: 'Traefik Hub API Management', href: 'https://traefik.io/traefik-hub/' },
-            { title: 'AI Gateway', href: 'https://traefik.io/solutions/ai-gateway/' },
-            { title: 'MCP Gateway', href: 'https://traefik.io/solutions/mcp-gateway/' },
-            { title: 'API Mocking', href: 'https://traefik.io/solutions/api-mocking/' },
-          ]}
-        />
+const platformLinks: IconLink[] = platformProducts.map(({ product, mobileTitle }) => ({
+  title: mobileTitle,
+  url: product.url,
+  icon: product.icon,
+}))
 
-        <DrawerSection
-          title="Solutions"
-          highlight
-          links={[
-            { title: 'Kubernetes Ingress', href: 'https://traefik.io/solutions/kubernetes-ingress/' },
-            { title: 'Kubernetes Gateway API', href: 'https://traefik.io/solutions/gateway-api/' },
-            { title: 'Knative Serving', href: 'https://traefik.io/solutions/knative/' },
-            { title: 'Ingress NGINX Provider', href: 'https://traefik.io/choose-traefik-oss/' },
-            { title: 'OSS Support', href: 'https://traefik.io/solutions/oss-support/' },
-            { title: 'Modern API Gateway', href: 'https://traefik.io/solutions/api-gateway/' },
-            { title: 'Web Application Firewall', href: 'https://traefik.io/solutions/waf/' },
-            {
-              title: 'Hardened Secure Image',
-              href: 'https://traefik.io/solutions/hardened-secure-image/',
-              badge: 'New!',
-            },
-            {
-              title: 'FIPS 140-3',
-              href: 'https://traefik.io/solutions/application-level-fips-140-3/',
-              badge: 'New!',
-            },
-            { title: 'AI Gateway', href: 'https://traefik.io/solutions/ai-gateway/' },
-            { title: 'MCP Gateway', href: 'https://traefik.io/solutions/mcp-gateway/' },
-            {
-              title: 'Verifiable Agent Evidence',
-              href: 'https://traefik.io/solutions/verifiable-agent-evidence/',
-              badge: 'New!',
-            },
-            { title: 'Traefik MCP Server', href: 'https://traefik.io/solutions/traefik-mcp-server', badge: 'New!' },
-            { title: 'GitOps-Driven API Management', href: 'https://traefik.io/solutions/api-management/' },
-            { title: 'Runtime API Governance', href: 'https://traefik.io/solutions/api-governance/' },
-            {
-              title: 'Air-Gapped API Management',
-              href: 'https://traefik.io/solutions/air-gapped-ai-and-api-management/',
-            },
-            { title: 'API Mocking', href: 'https://traefik.io/solutions/api-mocking/' },
-          ]}
-        />
-
-        <DrawerSection
-          title="Partners"
-          links={[
-            { title: 'HashiCorp', href: 'https://traefik.io/solutions/hashicorp-and-traefik/' },
-            { title: 'Microsoft', href: 'https://traefik.io/solutions/microsoft-and-traefik/' },
-            { title: 'Nutanix for Enterprises', href: 'https://traefik.io/solutions/nutanix-and-traefik/' },
-            {
-              title: 'Nutanix for Service Providers',
-              href: 'https://traefik.io/solutions/traefik-hub-and-nutanix-for-service-providers',
-              badge: 'New!',
-            },
-            { title: 'Oracle OCI', href: 'https://traefik.io/solutions/oracle-and-traefik/' },
-            {
-              title: 'SUSE AI Factory',
-              href: 'https://traefik.io/solutions/traefik-and-suse-ai-factory',
-              badge: 'New!',
-            },
-            {
-              title: 'Spectro Cloud PaletteAI',
-              href: 'https://traefik.io/solutions/traefik-hub-spectro-cloud-paletteai',
-              badge: 'New!',
-            },
-            { title: 'VMware VCF', href: 'https://traefik.io/solutions/vmware-and-traefik/', badge: 'New!' },
-          ]}
-        />
-
-        <DrawerSection
-          title="Why Traefik"
-          links={[
-            { title: 'Traefik Labs Manifesto', href: 'https://traefik.io/blog/why-choose-traefik' },
-            { title: 'Success Stories', href: 'https://traefik.io/success-stories' },
-            { title: 'vs Apigee', href: 'https://traefik.io/compare/traefik-vs-apigee' },
-            { title: 'vs AWS', href: 'https://traefik.io/compare/traefik-vs-aws-api-gateway' },
-            { title: 'vs Azure', href: 'https://traefik.io/compare/traefik-vs-azure-api-management' },
-            { title: 'vs Gravitee', href: 'https://traefik.io/compare/traefik-vs-gravitee' },
-            { title: 'vs Kong', href: 'https://traefik.io/compare/traefik-hub-vs-kong' },
-            { title: 'vs Tyk', href: 'https://traefik.io/compare/traefik-vs-tyk' },
-            { title: 'See more comparisons', href: 'https://traefik.io/compare' },
-          ]}
-        />
-
-        <DrawerSection
-          title="Resources"
-          links={[
-            { title: 'Blog', href: 'https://traefik.io/blog' },
-            { title: 'Resource Library', href: 'https://traefik.io/resources' },
-            { title: 'Glossary', href: 'https://traefik.io/glossary' },
-            { title: 'Events', href: 'https://traefik.io/events' },
-            { title: 'Plugin Catalog', href: 'https://plugins.traefik.io/' },
-            { title: 'Community Forum', href: 'https://community.traefik.io/' },
-          ]}
-        />
-
-        <div className="menu-item-wrapper">
-          <SubLink href="https://doc.traefik.io/" className="menu-item">
-            Docs
-          </SubLink>
-        </div>
-
-        <div className="menu-item-wrapper">
-          <SubLink href="https://traefik.io/pricing" className="menu-item">
-            Pricing
-          </SubLink>
-        </div>
-      </div>
-    </div>
-  )
+type Props = {
+  id: string
+  isOpen: boolean
+  demoLink: string
 }
+
+const DrawerNav = ({ id, isOpen, demoLink }: Props) => (
+  <Drawer id={id} $isOpen={isOpen}>
+    <Nav aria-label="Mobile menu">
+      <ul>
+        <Section title="Platform">
+          <IconLinks links={platformLinks} />
+        </Section>
+
+        <Section title="Solutions">
+          {solutionGroups.map((group) => (
+            <IconLinks key={group.title} title={group.title} links={group.links} />
+          ))}
+        </Section>
+
+        <Section title="Partners">
+          <IconLinks title={partnerGroup.title} links={partnerGroup.links} />
+        </Section>
+
+        <Section title="Why Traefik">
+          <div>
+            <MenuColumn.Column group={chooseTraefikGroup} />
+            <SuccessStoryCard />
+          </div>
+          <MenuColumn.Column group={compareGroup} buttonLink={allComparisonsLink} />
+        </Section>
+
+        <Section title="Resources">
+          {resourceGroups.map((group) => (
+            <MenuColumn.Column key={group.title} group={group} />
+          ))}
+        </Section>
+
+        {topLinks.map((link) => (
+          <SectionItem key={link.url}>
+            <MenuItem as="a" href={link.url}>
+              {link.title}
+            </MenuItem>
+          </SectionItem>
+        ))}
+      </ul>
+    </Nav>
+
+    <Footer>
+      <DemoLink href={demoLink}>Request Demo</DemoLink>
+    </Footer>
+  </Drawer>
+)
 
 export default DrawerNav
